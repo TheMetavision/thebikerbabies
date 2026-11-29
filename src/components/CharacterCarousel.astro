@@ -1,11 +1,31 @@
 ---
 import { sanityImg, sanitySrcset, sanityDims } from '../lib/sanityImage';
-const characters = [
+import { createClient } from "@sanity/client";
+
+// Portraits come live from Sanity (character.image) so canon updates reach the
+// home page on the next build. The URLs below are only a fallback if the fetch fails.
+const client = createClient({
+  projectId: import.meta.env.SANITY_PROJECT_ID,
+  dataset: import.meta.env.SANITY_DATASET || "production",
+  apiVersion: "2026-04-01",
+  useCdn: false,
+});
+let live: Record<string, string> = {};
+try {
+  const rows: { name: string; url: string }[] = await client.fetch(
+    `*[_type == "character" && characterType == "hero" && defined(image.asset)]{ name, "url": image.asset->url }`
+  );
+  live = Object.fromEntries(rows.map((r) => [r.name, r.url]));
+} catch (e) {
+  console.warn("[CharacterCarousel] Sanity fetch failed, using fallback portraits", e);
+}
+
+const baseCharacters = [
   {
     name: "Maddison",
     role: "The Leader",
     intro: "Natural-born leader who brings out the best in everyone. Every great adventure starts with her.",
-    image: "https://cdn.sanity.io/images/v518t53u/production/74cb78d722e75ebf1126974b7a6c29c97e343bfe-1353x2016.jpg",
+    image: "https://cdn.sanity.io/images/v518t53u/production/037cdc27d02afbf9afa64ef8ac64f8093c07f720-1360x2048.png",
     bg: "#0f0a02",
     accent: "#ff6b00",
   },
@@ -13,7 +33,7 @@ const characters = [
     name: "Kai",
     role: "The Daredevil",
     intro: "Never backs down from a challenge. If it's fast, dangerous, or both — Kai's already doing it.",
-    image: "https://cdn.sanity.io/images/v518t53u/production/ef046e49da405d5b6071fb984049dce1fe862884-1353x2016.jpg",
+    image: "https://cdn.sanity.io/images/v518t53u/production/8cfa95f2ef48c67ee6064bea2985e7e73b2f5c47-1360x2048.png",
     bg: "#0d1a10",
     accent: "#22c55e",
   },
@@ -21,7 +41,7 @@ const characters = [
     name: "Amara",
     role: "The Innovator",
     intro: "Her smart helmet designs and gadgets give the crew the edge they need to tackle anything.",
-    image: "https://cdn.sanity.io/images/v518t53u/production/549661285b0243ad5f53589cdcb9e9eeb5230953-1353x2016.jpg",
+    image: "https://cdn.sanity.io/images/v518t53u/production/12808eb0631250b2fcf4072ab9e03c735d0a8dc2-1360x2048.png",
     bg: "#0a1520",
     accent: "#00aaff",
   },
@@ -29,7 +49,7 @@ const characters = [
     name: "Cinnamon",
     role: "The Peacemaker",
     intro: "The heart of the group. When things get tough, Cinnamon keeps everyone united and moving forward.",
-    image: "https://cdn.sanity.io/images/v518t53u/production/27609565824751b7bacfcb8bde5ba37fc1f7d432-1353x2016.jpg",
+    image: "https://cdn.sanity.io/images/v518t53u/production/a26c03cda24f929c93bf12cb3ebb3b63ced6a313-1360x2048.png",
     bg: "#1a0a0a",
     accent: "#f43f5e",
   },
@@ -37,7 +57,7 @@ const characters = [
     name: "Santiago",
     role: "The Mechanic",
     intro: "Santiago can fix any bike on the fly. If it's broken, he'll have it running before you finish asking.",
-    image: "https://cdn.sanity.io/images/v518t53u/production/5330588f629514c180f32fb8af53f40b115b1990-1353x2016.jpg",
+    image: "https://cdn.sanity.io/images/v518t53u/production/0307f843887b0d2100b70ce1be5611837055b749-1360x2048.png",
     bg: "#0a0f1a",
     accent: "#3b82f6",
   },
@@ -45,11 +65,12 @@ const characters = [
     name: "Zeya",
     role: "The Tech Whiz",
     intro: "A coding prodigy who builds apps to track routes, solve puzzles, and outsmart any obstacle.",
-    image: "https://cdn.sanity.io/images/v518t53u/production/ce1e307c3b00c168c85ac16cbbeacf4cbfa23852-1353x2016.jpg",
+    image: "https://cdn.sanity.io/images/v518t53u/production/3d57bd8baf5426476fa3d66a427ff798d2def9b5-1360x2048.png",
     bg: "#0a1510",
     accent: "#10b981",
   },
 ];
+const characters = baseCharacters.map((c) => ({ ...c, image: live[c.name] || c.image }));
 ---
 
 <section class="carousel-section">
