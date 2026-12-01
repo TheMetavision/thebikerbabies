@@ -1,6 +1,16 @@
 ---
 import { sanityImg, sanitySrcset, sanityDims, localImg, localSrcset, productImg, productSrcset, productDims } from '../lib/sanityImage';
-const BOOKS = 'https://cdn.sanity.io/images/v518t53u/production/430fec27ec8dee42de1201c78780a761159fd23e-2048x2048.png';
+import { createClient } from "@sanity/client";
+const sanity = createClient({
+  projectId: "v518t53u",
+  dataset: "production",
+  apiVersion: "2025-01-01",
+  useCdn: false, // build-time read: never the CDN (it lags a publish)
+});
+// Book promo art: Book 1's cover from Sanity, so a new cover shows here after the next build.
+const BOOKS: string =
+  (await sanity.fetch(`*[_id == "book-bb-toad-in-the-hole"][0].coverImage.asset->url`)) ||
+  'https://cdn.sanity.io/images/v518t53u/production/430fec27ec8dee42de1201c78780a761159fd23e-2048x2048.png';
 import Layout from "../layouts/Layout.astro";
 import SceneHero from "../components/SceneHero.astro";
 import { tvSeriesSchema } from "../lib/schema";
