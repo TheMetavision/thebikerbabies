@@ -1219,7 +1219,7 @@ function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.
 let shoutT = 0;
 /* character voices (from the voice programme): <id>_<kind>[1|2].mp3 in audio/voice/.
    Only racers listed here have lines; anyone else just shows the text shout. */
-const VOICED = {};   // Biker Babies voice lines to come from the character voice programme
+const VOICED = { maddison: 1, kai: 1, yara: 1, santiago: 1, zeya: 1, hiro: 1, ethan: 1, pothole: 1, crankshaft: 1 };   // final voices from the Biker Babies voice programme (Turbo Toad and the Flat Tyre Gang to follow)
 const VO_VARIANTS = { hit: 2, item: 2, pass: 2, start: 0, win: 0 };
 let voBusyUntil = 0;
 function voice(id, kind, force) {
