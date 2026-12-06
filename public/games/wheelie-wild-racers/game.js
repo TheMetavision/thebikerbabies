@@ -52,9 +52,9 @@ const RACERS = [
   { id: 'hiro',     name: 'Hiro',     tag: 'The Inventor',     color: '#f07a1a', model: 'hiro',     front: '+z', stats: { speed: 1.06, accel: 0.95, handling: 0.96, weight: 1.05 }, unlock: 'playground', shout: ['Rocket on!', 'It works!', 'Prototype power!'] },
   { id: 'ethan',    name: 'Ethan',    tag: 'The Entertainer',  color: '#2a5ad8', model: 'ethan',    front: '+z', stats: { speed: 0.97, accel: 1.04, handling: 1.1,  weight: 0.85 }, unlock: 'dustbowl', shout: ['Ta-daaa!', 'Showtime!', 'Did you see that?'] },
   { id: 'toad',     name: 'Turbo Toad', tag: 'The Honorary Rider', color: '#5cb83a', model: 'toad', front: '+z', pogo: true, size: 0.4, stats: { speed: 0.98, accel: 1.1,  handling: 1.08, weight: 0.7 },  unlock: 'skyway', shout: ['Boing boing!', 'Ribbit and run!', 'Hop it!'] },
-  { id: 'flattyre', name: 'Flat Tyre Gang', tag: 'Spiky Troublemakers', color: '#6b4a2a', model: 'flattyre', front: '+x', size: 1.08, rival: true, stats: { speed: 1.03, accel: 1.02, handling: 1.0,  weight: 1.1 }, shout: ['Pop pop pop!', 'Mind the spikes!', 'Hiss-sss!'] },
-  { id: 'pothole',  name: 'Professor Pothole', tag: 'Road-Wrecking Artist', color: '#e8a21a', model: 'pothole', front: '+x', size: 1.3, rival: true, stats: { speed: 1.04, accel: 0.96, handling: 0.95, weight: 1.35 }, shout: ['A masterpiece of mayhem!', 'Bumpy roads ahead!', 'Rumble rumble!'] },
-  { id: 'crankshaft', name: 'Count Crankshaft', tag: 'Steam-Powered Schemer', color: '#2f6b66', model: 'crankshaft', front: '+x', size: 1.15, rival: true, stats: { speed: 1.06, accel: 0.98, handling: 1.03, weight: 1.0 }, shout: ['Full steam ahead!', 'Mwah-ha-ha!', 'Out of my way, babies!'] },
+  { id: 'flattyre', name: 'Flat Tyre Gang', tag: 'Spiky Troublemakers', color: '#6b4a2a', model: 'flattyre', front: '+x', size: 0.9, rival: true, stats: { speed: 1.03, accel: 1.02, handling: 1.0,  weight: 1.1 }, shout: ['Pop pop pop!', 'Mind the spikes!', 'Hiss-sss!'] },
+  { id: 'pothole',  name: 'Professor Pothole', tag: 'Road-Wrecking Artist', color: '#e8a21a', model: 'pothole', front: '+x', size: 2.1, rival: true, stats: { speed: 1.04, accel: 0.96, handling: 0.95, weight: 1.35 }, shout: ['A masterpiece of mayhem!', 'Bumpy roads ahead!', 'Rumble rumble!'] },
+  { id: 'crankshaft', name: 'Count Crankshaft', tag: 'Steam-Powered Schemer', color: '#2f6b66', model: 'crankshaft', front: '+x', size: 1.95, rival: true, stats: { speed: 1.06, accel: 0.98, handling: 1.03, weight: 1.0 }, shout: ['Full steam ahead!', 'Mwah-ha-ha!', 'Out of my way, babies!'] },
 ];
 const R = Object.fromEntries(RACERS.map(r => [r.id, r]));
 
@@ -465,7 +465,10 @@ const karts = [];
 let player = null;
 const FRONT_YAW = { '-z': 0, '+z': Math.PI, '-x': -Math.PI / 2, '+x': Math.PI / 2 };
 const KART_LEN = 2.1;
-const BIKE_SCALE = 1.2;   // bikes are much narrower than karts, so riders are drawn a little larger to read as clearly
+const BIKE_SCALE = 1.0;   // Biker Babies' bikes (riders are children)
+// villain sizes follow the canon heights in Sanity (Pothole 1.15x a Biker Baby, Crankshaft 1.45x), so their machines are
+// much bigger than the crew's bikes; the Flat Tyre Gang stay small. Dec 2026.
+const CAM_K = 0.9;        // chase camera pulled in a little to suit the smaller bikes
 
 // Hand-built stand-in kart (used until a racer's Higgsfield model exists, and while a model loads).
 function standInKart(color) {
@@ -520,6 +523,7 @@ class Kart {
       const box = new THREE.Box3().setFromObject(m), s = box.getSize(new THREE.Vector3());
       const lenAxis = (this.r.front === '+x' || this.r.front === '-x') ? s.x : s.z;
       const sz0 = (this.r.size || 1) * (this.r.rival ? 1 : BIKE_SCALE), k = KART_LEN * sz0 / lenAxis; m.scale.setScalar(k);   // size: per-racer correction for unusually tall models
+      this.cr = this.r.rival ? clamp(sz0 / 1.3, 1, 1.5) : 1;   // big villain machines bump from further away
       const ctr = box.getCenter(new THREE.Vector3());
       const holder = new THREE.Group(); holder.rotation.y = FRONT_YAW[this.r.front] || 0;
       m.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); holder.add(m);
@@ -649,9 +653,9 @@ const perfNow = () => performance.now();
 // kart-to-kart bumps: separate overlapping karts, heavier karts shove lighter ones
 function collideKarts() {
   for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) {
-    const a = karts[i], b = karts[j], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d2 = dx * dx + dz * dz, R2 = (KART_R * 2) ** 2;
+    const a = karts[i], b = karts[j], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d2 = dx * dx + dz * dz, RR = KART_R * ((a.cr || 1) + (b.cr || 1)), R2 = RR * RR;
     if (d2 > R2 || d2 < 1e-6) continue;
-    const d = Math.sqrt(d2), o = (KART_R * 2 - d), nx = dx / d, nz = dz / d;
+    const d = Math.sqrt(d2), o = (RR - d), nx = dx / d, nz = dz / d;
     const wa = a.r.stats.weight, wb = b.r.stats.weight, ta = wb / (wa + wb), tb = wa / (wa + wb);
     a.pos.x -= nx * o * ta; a.pos.z -= nz * o * ta; b.pos.x += nx * o * tb; b.pos.z += nz * o * tb;
     if ((a.isPlayer || b.isPlayer) && o > 0.15) sfx.bump();
@@ -1065,12 +1069,12 @@ function buildPodium() {
   podium.position.copy(base); podium.rotation.y = Math.atan2(left[k0].x, left[k0].z);
   const mat = new THREE.MeshStandardMaterial({ map: tex('bb_metal', { repeat: [1, 1] }), roughness: 0.75, metalness: 0.4 });
   const res = race.mode === 'tt' ? [{ k: player }] : race.results.slice(0, 3);
-  const spots = [[0, 1.6], [-2.8, 1.1], [2.8, 0.7]];
+  const spots = [[0, 1.6], [-3.4, 1.1], [3.4, 0.7]];   // wide enough for the big villain machines
   res.forEach((r, i) => {
     const [x, h] = spots[i];
-    const block = new THREE.Mesh(new THREE.BoxGeometry(2.6, h, 2.6), mat); block.position.set(x, h / 2, 0); block.castShadow = block.receiveShadow = true; podium.add(block);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(3.2, h, 4.4), mat); block.position.set(x, h / 2, 0); block.castShadow = block.receiveShadow = true; podium.add(block);
     const num = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { c.fillStyle = '#ffd23f'; c.font = '900 110px "Barlow Condensed",Impact'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i + 1), 64, 70); }), transparent: true }));
-    num.position.set(x, h * 0.5, 1.31); podium.add(num);
+    num.position.set(x, h * 0.5, 2.21); podium.add(num);
     const k = r.k; k.podium = { x, h, i };
   });
   world.add(podium);
@@ -1105,11 +1109,11 @@ function updateCamera(dt, t) {
     const a = t * 0.25, c = podium.position;
     const a2 = Math.sin(t * 0.3) * 0.5;   // gentle sway in front of the podium rather than a full orbit
     const fwd = new THREE.Vector3(Math.sin(podium.rotation.y), 0, Math.cos(podium.rotation.y));
-    wantPos = c.clone().addScaledVector(fwd, 9).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0).setY(3.6);
+    wantPos = c.clone().addScaledVector(fwd, 11).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0).setY(4.2);
     wantPos.sub(c).applyAxisAngle(new THREE.Vector3(0, 1, 0), a2).add(c);
     // on wide screens the results card sits on the right, so frame the podium in the left half
     const right = new THREE.Vector3().subVectors(c, wantPos).cross(new THREE.Vector3(0, 1, 0)).normalize();
-    wantLook = c.clone().setY(1.6).addScaledVector(right, innerWidth > 900 ? 3.2 : 0); k = 1 - Math.pow(0.05, dt);
+    wantLook = c.clone().setY(1.9).addScaledVector(right, innerWidth > 900 ? 3.8 : 0); k = 1 - Math.pow(0.05, dt);
   } else if ((race.state === 'select' || race.state === 'title') && showKart) {
     const a = t * 0.35, c = showKart.root.position, R0 = race.state === 'select' ? 4.6 : 6;
     wantPos = new THREE.Vector3(c.x + Math.sin(a) * R0, 1.9, c.z + Math.cos(a) * R0);
@@ -1130,8 +1134,8 @@ function updateCamera(dt, t) {
     const f = player.fwd, sp = Math.abs(player.speed);
     const yawOff = player.drift ? -player.drift * 0.28 : 0;
     const fb = f.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yawOff);
-    wantPos = player.pos.clone().addScaledVector(fb, -(6.2 + sp * 0.03)).setY(2.5 + player.y * 0.6);
-    wantLook = player.pos.clone().addScaledVector(f, 3.5).setY(1.1 + player.y * 0.5);
+    wantPos = player.pos.clone().addScaledVector(fb, -(6.2 * CAM_K + sp * 0.03)).setY(2.5 * CAM_K + player.y * 0.6);
+    wantLook = player.pos.clone().addScaledVector(f, 3.5).setY(1.1 * CAM_K + player.y * 0.5);
     if (race.state === 'finish') { wantPos = player.pos.clone().addScaledVector(f, 7).setY(2.2); wantLook = player.pos.clone().setY(1); k = 1 - Math.pow(0.05, dt); }
   } else return;
   cam.pos.lerp(wantPos, k); cam.look.lerp(wantLook, k);
